@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "motonav"
+version = "1.0.0"
+description = "Parse motorbike/bicycle telemetry logs into accurate, data-driven ride reports"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { file = "../LICENSE" }
+authors = [{ name = "Shubham" }]
+keywords = ["telemetry", "motorcycle", "gps", "imu", "lean-angle", "esp32"]
+dependencies = []  # standard library only — the parser has no runtime deps
+
+[project.optional-dependencies]
+dev = ["pytest>=7"]
+
+[project.scripts]
+motonav = "motonav.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/shubham030/motonav"
+
+[tool.setuptools.packages.find]
+include = ["motonav*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

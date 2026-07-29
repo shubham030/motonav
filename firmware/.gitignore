@@ -1,0 +1,14 @@
+# ESP-IDF build output
+build/
+
+# Generated project config — only sdkconfig.defaults is committed
+sdkconfig
+sdkconfig.old
+
+# IDF component manager: pulled dependencies + build cache
+managed_components/
+.cache/
+
+# Editor / OS noise
+*.idx
+.DS_Store
