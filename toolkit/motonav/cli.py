@@ -14,6 +14,7 @@ import argparse
 import os
 import sys
 
+from . import basemap as basemap_mod
 from . import geo
 from .bridge import OsrmRouter, close_loop, plan_route
 from .report import render_html, render_markdown
@@ -44,6 +45,16 @@ def _build_parser() -> argparse.ArgumentParser:
                    help="routing server for --bridge")
     p.add_argument("--bridge-max-km", type=float, default=15.0,
                    help="don't bridge gaps larger than this (separate legs)")
+    p.add_argument("--fill", action="store_true",
+                   help="recover distance ridden with NO GPS fix (dense forest, tunnels, "
+                        "cold start): combine ALL files in RIDE-number order and OSRM-route "
+                        "across every gap, including whole no-fix stretches. Implies --bridge; "
+                        "no loop closing. Use when the clock is dead and the total looks low.")
+    p.add_argument("--basemap", action="store_true",
+                   help="bake a real CARTO-dark map under the route (needs network; "
+                        "tiles are cached + embedded, so the report stays self-contained)")
+    p.add_argument("--basemap-tiles", type=int, default=64,
+                   help="max map tiles to fetch — caps zoom/detail vs file size (default: 64)")
     p.add_argument("--no-html", action="store_true", help="skip the HTML dashboard")
     return p
 
@@ -79,24 +90,30 @@ def main(argv: list[str] | None = None) -> int:
     # returns to the start), so combine everything into a single session and
     # close it once. Otherwise, group files into sessions by time.
     round_trip = _decide_round_trip(args)
-    if round_trip:
-        sessions = [Session(name="Round trip", rides=rides,
+    # --round-trip and --fill both combine ALL files (in RIDE-number order) into
+    # one continuous ride and bridge every gap; round-trip additionally closes
+    # the loop back to the start. --fill is the point-to-point version: it fills
+    # the GPS-lost stretches without pretending the ride returned home.
+    combine_all = round_trip or args.fill
+    if combine_all:
+        rides = sorted(rides, key=lambda r: r.index)
+        sessions = [Session(name="Round trip" if round_trip else "Full ride", rides=rides,
                             breaks_min=[None] * max(0, len(rides) - 1),
                             time_reliable=True)]
     else:
         sessions = group_sessions(rides, gap_hours=args.session_gap)
 
     router = None
-    if args.bridge:
+    if args.bridge or args.fill:   # --fill needs routing to cross the no-fix gaps
         router = OsrmRouter(server=args.osrm_url,
                             cache_path=os.path.join(args.out, ".osrm_cache.json"))
 
     views = []
     for sess in sessions:
         tracks = [geo.fixed_track(r.samples) for r in sess.rides]
-        # In round-trip mode all gaps within the outing are bridged (the whole
-        # thing is one continuous ride); otherwise respect the max-gap guard.
-        max_km = 10_000.0 if round_trip else args.bridge_max_km
+        # When combining the whole ride, every gap is bridged (it's all one
+        # outing); otherwise respect the max-gap guard.
+        max_km = 10_000.0 if combine_all else args.bridge_max_km
         route = plan_route(tracks, router=router, bridge_max_km=max_km)
         if round_trip:
             close_loop(route, router=router)
@@ -117,10 +134,24 @@ def main(argv: list[str] | None = None) -> int:
         f.write(render_markdown(views, title=args.title))
     print(f"\nwrote {md_path}")
 
+    basemap = None
+    if args.basemap:
+        boxes = [s.bbox for s in stats_by_name.values() if s.bbox]
+        bbox = (min(b[0] for b in boxes), min(b[1] for b in boxes),
+                max(b[2] for b in boxes), max(b[3] for b in boxes)) if boxes else None
+        basemap = basemap_mod.build(
+            bbox, cache_dir=os.path.join(args.out, ".motonav_tiles"),
+            max_tiles=args.basemap_tiles)
+        if basemap is None:
+            print("basemap: no tiles fetched (no network or no GPS bbox) — using the "
+                  "abstract map", file=sys.stderr)
+        else:
+            print(f"basemap: {len(basemap['tiles'])} tiles at zoom {basemap['z']}")
+
     if not args.no_html:
         html_path = os.path.join(args.out, "report.html")
         with open(html_path, "w") as f:
-            f.write(render_html(views, title=args.title, accent=args.accent))
+            f.write(render_html(views, title=args.title, accent=args.accent, basemap=basemap))
         print(f"wrote {html_path}")
     return 0
 

@@ -1,6 +1,6 @@
 # MotoNav
 
-A source-available **motorbike/bicycle telemetry black box** — a coin-sized tracker
+A source-available **motorbike/bicycle ride logger** — a coin-sized tracker
 you zip-tie to the bike, plus the tool that turns its SD card into an honest
 ride report.
 
@@ -102,6 +102,7 @@ distance across the spans the receiver missed (it reports them as gaps).
 
 ## License
 
-**PolyForm Noncommercial 1.0.0** — free to use, modify, and share for any
-noncommercial purpose. Commercial use is reserved by the copyright holder; get
-in touch for a commercial license. See [`LICENSE`](LICENSE).
+**PolyForm Noncommercial 1.0.0 + Share-Alike** — free to use, modify, and share
+for any noncommercial purpose. If you build on it, your version must stay open
+and noncommercial too (share-alike). Commercial use is reserved by the copyright
+holder; get in touch for a commercial license. See [`LICENSE`](LICENSE).
